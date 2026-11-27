@@ -1,1 +1,29 @@
-
+name: Patch APK Debuggable
+on: [push, workflow_dispatch]
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download Release APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release download v1 -R ${{ github.repository }} -p "*.apk" -O input.apk
+      - name: Patch Manifest
+        run: |
+          wget -q https://bitbucket.org -O apktool.jar
+          java -jar apktool.jar d -s -r input.apk -o unpacked
+          sed -i 's/<application /<application android:debuggable="true" /' unpacked/AndroidManifest.xml
+          java -jar apktool.jar b unpacked -o rebuilt.apk
+      - name: Sign APK
+        run: |
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          $BUILD_TOOLS/zipalign -p 4 rebuilt.apk aligned.apk
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out patched-debug.apk aligned.apk
+      - name: Upload Patched APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: patched-debug-apk
+          path: patched-debug.apk
