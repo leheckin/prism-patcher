@@ -12,7 +12,7 @@ jobs:
         run: gh release download v1 -R ${{ github.repository }} -p "*.apk" -O input.apk
       - name: Patch Manifest
         run: |
-          wget -q https://bitbucket.org -O apktool.jar
+          curl -fL https://github.com -o apktool.jar
           java -jar apktool.jar d -s -r input.apk -o unpacked
           sed -i 's/<application /<application android:debuggable="true" /' unpacked/AndroidManifest.xml
           java -jar apktool.jar b unpacked -o rebuilt.apk
