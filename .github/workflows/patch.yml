@@ -1,5 +1,9 @@
 name: Patch APK Debuggable
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
 jobs:
   patch:
     runs-on: ubuntu-latest
@@ -9,24 +13,36 @@ jobs:
       - name: Download Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release download v1 -R ${{ github.repository }} -p "*.apk" -O input.apk
+        run: |
+          mkdir -p downloads
+          gh release download v1 -R ${{ github.repository }} -p "*.apk" -D downloads
+          APK_FILE=$(ls downloads/*.apk | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "ERROR: No .apk file found in release v1!"
+            exit 1
+          fi
+          mv "$APK_FILE" input.apk
+
       - name: Patch Manifest
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq apktool
-          apktool d -f -s input.apk -o unpacked
+          wget -q https://github.com -O apktool.jar
+          java -jar apktool.jar d -f -s input.apk -o unpacked
           sed -i 's/android:debuggable="[^"]*"//g' unpacked/AndroidManifest.xml
           sed -i 's/<application/<application android:debuggable="true"/' unpacked/AndroidManifest.xml
           grep "debuggable" unpacked/AndroidManifest.xml
-          apktool b unpacked -o rebuilt.apk
+          java -jar apktool.jar b --use-aapt2 unpacked -o rebuilt.apk
+
       - name: Sign APK
         run: |
-          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-          $BUILD_TOOLS/zipalign -p 4 rebuilt.apk aligned.apk
+          SDK_PATH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_PATH"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -p 4 rebuilt.apk aligned.apk
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out patched-debug.apk aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android --out patched-debug.apk aligned.apk
+
       - name: Publish Patched Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v2 -R ${{ github.repository }} -y || true
+          gh release delete v2 -R ${{ github.repository }} -y --cleanup-tag || true
           gh release create v2 patched-debug.apk -R ${{ github.repository }} -t "v2 Debug APK" -n "Patched debuggable APK"
