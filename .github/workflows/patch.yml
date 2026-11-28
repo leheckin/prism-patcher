@@ -23,7 +23,7 @@ jobs:
           fi
           mv "$APK_FILE" input.apk
 
-      - name: Patch Manifest
+      - name: Patch Manifest & Bundle libc++_shared
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -32,6 +32,13 @@ jobs:
           sed -i 's/android:debuggable="[^"]*"//g' unpacked/AndroidManifest.xml
           sed -i 's/<application/<application android:debuggable="true"/' unpacked/AndroidManifest.xml
           grep "debuggable" unpacked/AndroidManifest.xml
+          mkdir -p unpacked/lib/arm64-v8a
+          NDK_LIB=$(find "${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$ANDROID_HOME/ndk}}" -name "libc++_shared.so" | grep "aarch64" | head -n 1)
+          if [ -z "$NDK_LIB" ]; then
+            echo "ERROR: libc++_shared.so not found in runner NDK!"
+            exit 1
+          fi
+          cp "$NDK_LIB" unpacked/lib/arm64-v8a/libc++_shared.so
           java -jar apktool.jar b unpacked -o rebuilt.apk
 
       - name: Sign APK
