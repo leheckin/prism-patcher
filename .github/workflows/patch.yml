@@ -32,7 +32,7 @@ jobs:
           sed -i 's/android:debuggable="[^"]*"//g' unpacked/AndroidManifest.xml
           sed -i 's/<application/<application android:debuggable="true"/' unpacked/AndroidManifest.xml
           grep "debuggable" unpacked/AndroidManifest.xml
-          java -jar apktool.jar b --use-aapt2 unpacked -o rebuilt.apk
+          java -jar apktool.jar b unpacked -o rebuilt.apk
 
       - name: Sign APK
         run: |
