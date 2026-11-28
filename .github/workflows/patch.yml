@@ -24,8 +24,10 @@ jobs:
           mv "$APK_FILE" input.apk
 
       - name: Patch Manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          wget -q https://github.com -O apktool.jar
+          gh release download -R iBotPeaches/Apktool -p "apktool_*.jar" -O apktool.jar
           java -jar apktool.jar d -f -s input.apk -o unpacked
           sed -i 's/android:debuggable="[^"]*"//g' unpacked/AndroidManifest.xml
           sed -i 's/<application/<application android:debuggable="true"/' unpacked/AndroidManifest.xml
