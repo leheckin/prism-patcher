@@ -39,6 +39,8 @@ jobs:
             exit 1
           fi
           cp "$NDK_LIB" unpacked/lib/arm64-v8a/libc++_shared.so
+          printf '#!/system/bin/sh\nexport LD_PRELOAD=/data/data/com.prismtag/libVkLayer_custom.so\nexec "$@"\n' > unpacked/lib/arm64-v8a/wrap.sh
+          chmod 755 unpacked/lib/arm64-v8a/wrap.sh
           java -jar apktool.jar b unpacked -o rebuilt.apk
 
       - name: Sign APK
